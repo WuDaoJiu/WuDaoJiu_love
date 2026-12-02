@@ -535,7 +535,7 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
     <a href="#page2" data-page="page2" class="selected">水母心髒</a>
     <a href="#page3" data-page="page3">恨海情天</a>
     <a href="#page4" data-page="page4">之死靡他</a></nav>
-  <script src="script.js?v=20261202_AUDIO1"></script><script src="pt-tear.js?v=20261023_TEAR28"></script><script src="jelly-deep.js?v=20261024_C1"></script><div class="lightbox" role="dialog" aria-label="大图预览"><button type="button" class="lightbox-close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 L18 18 M18 6 L6 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg></button><img alt=""></div>
+  <script src="script.js?v=20261202_NAV2"></script><script src="pt-tear.js?v=20261023_TEAR28"></script><script src="jelly-deep.js?v=20261024_C1"></script><div class="lightbox" role="dialog" aria-label="大图预览"><button type="button" class="lightbox-close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 L18 18 M18 6 L6 18" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg></button><img alt=""></div>
   <!-- page4-carousel.js 改为按需懒加载 -->
   <script>
   /* 右上角「愛」卡片的流动轮播：改成懒加载——WebGL2 库只在第 4 页真正可见时才拉取，
@@ -718,7 +718,7 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
     return {el:tp.parentNode,angle:0,speed:i===0?4.2:6.0,finish:Math.max(0,tp.textContent.length-1)*95+160};
   });
   var raf=0,last=0,elapsed=0,started=false;
-  var speed=5.2, typeStep=105, typeFade=100;
+  var speed=5.2, typeStep=105, typeFade=0;
   function isVisible(){return page.classList.contains('is-visible')&&card.classList.contains('is-front');}
   function active(){return isVisible()&&!document.hidden&&!reduced.matches;}
   function node(tag){return document.createElementNS(ns,tag);}
@@ -758,7 +758,7 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
       if(l.chars[q]!==' '&&at>=0&&at<=l.length)l.order[q]=shown++;
     }
     l.delay=l.index*120;
-    l.finish=l.delay+Math.max(0,shown-1)*typeStep+typeFade;
+    l.finish=l.delay+Math.max(0,shown-1)*typeStep;
     l.samples=[];
     l.steps=Math.max(1,Math.ceil(l.length*2));
     for(var i=0;i<=l.steps;i++){
@@ -805,17 +805,18 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
         // Only the initial phrase and its preceding stream are allowed.
         // Every entering glyph gets its own short, one-shot reveal.
         if(cycle>0||(cycle===0&&i>=l.count))continue;
-        var reveal;
+        // Binary glyph visibility, independent of the soft spatial edge.
+        // Each letter switches on/off once at its own boundary, never as a word.
+        var gate=Math.min(3.2,l.length*.055);
+        if(d<gate||d>l.length-gate)continue;
         if(originally){
-          reveal=smooth((time-l.delay-l.order[i]*typeStep)/typeFade);
+          if(time<l.delay+l.order[i]*typeStep)continue;
         }else{
           if(time<l.finish||initial>0)continue;
-          reveal=smooth((d-0.6)/(speed*typeFade/1000));
         }
-        // A distinct single-character exit, with a permanent soft edge.
-        var exit=smooth((l.length-d-0.6)/(speed*typeFade/1000));
-        var edge=smooth(d/Math.min(7,l.length*.12))*smooth((l.length-d)/Math.min(7,l.length*.12));
-        var alpha=Math.round(reveal*exit*edge*1000)/1000;
+        var edgeWidth=Math.min(12,l.length*.18);
+        var edge=.44+.56*smooth((Math.min(d,l.length-d)-gate)/Math.max(1,edgeWidth-gate));
+        var alpha=Math.round(edge*1000)/1000;
         if(alpha<=0)continue;
         visible[k]=true;
         var item=take(l,k,c);
