@@ -712,13 +712,13 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
     ' carrying every little word back to you'
   ];
   var lines=originals.slice(0,5).map(function(tp,i){
-    return {el:tp.parentNode,path:svg.querySelector('#p2-ocean-'+i),original:tp.textContent.replace(/\u00a0/g,' '),ending:endings[i],group:null};
+    return {el:tp.parentNode,path:svg.querySelector('#p2-ocean-'+i),original:tp.textContent.replace(/\u00a0/g,' '),ending:endings[i],group:null,index:i};
   });
   var rings=originals.slice(5,7).map(function(tp,i){
-    return {el:tp.parentNode,angle:0,speed:i===0?4.2:6.0};
+    return {el:tp.parentNode,angle:0,speed:i===0?4.2:6.0,finish:Math.max(0,tp.textContent.length-1)*95+160};
   });
   var raf=0,last=0,elapsed=0,started=false;
-  var speed=5.2, intro=3400;
+  var speed=5.2, typeStep=105, typeFade=100;
   function isVisible(){return page.classList.contains('is-visible')&&card.classList.contains('is-front');}
   function active(){return isVisible()&&!document.hidden&&!reduced.matches;}
   function node(tag){return document.createElementNS(ns,tag);}
@@ -751,6 +751,14 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
     l.count=Array.from(l.original).length;
     l.length=l.path.getTotalLength();
     l.initial=(l.length-l.starts[l.count])/2;
+    l.order={};
+    var shown=0;
+    for(var q=0;q<l.count;q++){
+      var at=l.initial+l.starts[q]+l.widths[q]/2;
+      if(l.chars[q]!==' '&&at>=0&&at<=l.length)l.order[q]=shown++;
+    }
+    l.delay=l.index*120;
+    l.finish=l.delay+Math.max(0,shown-1)*typeStep+typeFade;
     l.samples=[];
     l.steps=Math.max(1,Math.ceil(l.length*2));
     for(var i=0;i<=l.steps;i++){
@@ -781,7 +789,8 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
   }
   function draw(l,time){
     if(!l.group)return;
-    var offset=l.initial+Math.max(0,time-intro)*speed/1000;
+    var travel=Math.max(0,time-l.finish)*speed/1000;
+    var offset=l.initial+travel;
     var first=Math.floor((-offset-l.period)/l.period);
     var lastCycle=Math.ceil((l.length-offset)/l.period);
     var visible={};
@@ -792,12 +801,21 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
         var initial=l.initial+cycle*l.period+l.starts[i]+l.widths[i]/2;
         var d=offset+cycle*l.period+l.starts[i]+l.widths[i]/2;
         if(d<0||d>l.length)continue;
-        var originally=cycle===0&&i<l.count;
-        // The introductory phrase types in; all other glyphs enter from the left only.
-        var reveal=originally?smooth((time-i*65)/200):
-          (initial<=0&&time>=intro?smooth((d-1)/7):0);
-        var edge=smooth(d/Math.min(9,l.length*.16))*smooth((l.length-d)/Math.min(10,l.length*.16));
-        var alpha=Math.round(reveal*edge*1000)/1000;
+        var originally=cycle===0&&i<l.count&&l.order[i]!==undefined;
+        // Only the initial phrase and its preceding stream are allowed.
+        // Every entering glyph gets its own short, one-shot reveal.
+        if(cycle>0||(cycle===0&&i>=l.count))continue;
+        var reveal;
+        if(originally){
+          reveal=smooth((time-l.delay-l.order[i]*typeStep)/typeFade);
+        }else{
+          if(time<l.finish||initial>0)continue;
+          reveal=smooth((d-0.6)/(speed*typeFade/1000));
+        }
+        // A distinct single-character exit, with a permanent soft edge.
+        var exit=smooth((l.length-d-0.6)/(speed*typeFade/1000));
+        var edge=smooth(d/Math.min(7,l.length*.12))*smooth((l.length-d)/Math.min(7,l.length*.12));
+        var alpha=Math.round(reveal*exit*edge*1000)/1000;
         if(alpha<=0)continue;
         visible[k]=true;
         var item=take(l,k,c);
@@ -832,7 +850,8 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
     if(dt>=24){
       elapsed+=Math.min(dt,80);last=now;
       lines.forEach(function(l){draw(l,elapsed);});
-      if(elapsed>=intro)rings.forEach(function(r){
+      rings.forEach(function(r){
+        if(elapsed<r.finish)return;
         r.angle=(r.angle+r.speed*Math.min(dt,80)/1000)%360;
         r.el.setAttribute('transform','rotate('+r.angle.toFixed(2)+' 40 310)');
       });
