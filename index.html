@@ -703,89 +703,124 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
   if(!svg || !window.requestAnimationFrame) return;
   var reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   var ns='http://www.w3.org/2000/svg';
-  var lines=Array.prototype.slice.call(svg.querySelectorAll('textPath')).slice(0,5).map(function(tp,i){
-    return {tp:tp,el:tp.parentNode,path:svg.querySelector('#p2-ocean-'+i),markup:tp.innerHTML,original:tp.textContent,period:0,phase:0,glyphs:[],offsets:[],alphas:[]};
+  var originals=Array.prototype.slice.call(svg.querySelectorAll('textPath'));
+  var endings=[
+    ' where the ocean keeps its light',
+    ' and every whisper becomes a tide',
+    ' What the shore forgets, the water keeps',
+    ' even across the quiet sea',
+    ' carrying every little word back to you'
+  ];
+  var lines=originals.slice(0,5).map(function(tp,i){
+    return {el:tp.parentNode,path:svg.querySelector('#p2-ocean-'+i),original:tp.textContent.replace(/\u00a0/g,' '),ending:endings[i],group:null};
   });
-  var rings=Array.prototype.slice.call(svg.querySelectorAll('textPath')).slice(5,7).map(function(tp,i){
+  var rings=originals.slice(5,7).map(function(tp,i){
     return {el:tp.parentNode,angle:0,speed:i===0?4.2:6.0};
   });
-  var copy=[
-    'This is the palest blue, where the ocean keeps its light',
-    'Where the light drifts slowly, every whisper becomes a tide',
-    'The sea remembers what the shore has left behind',
-    'Talking, talking, always to you — even across the quiet sea',
-    'Even silence flows, carrying every little word back to you'
-  ];
-  var raf=0,last=0,elapsed=0,started=false,marquee=false;
-  var speed=5.2, intro=3200;
+  var raf=0,last=0,elapsed=0,started=false;
+  var speed=5.2, intro=3400;
   function isVisible(){return page.classList.contains('is-visible')&&card.classList.contains('is-front');}
   function active(){return isVisible()&&!document.hidden&&!reduced.matches;}
-  function measure(line,value){
-    var t=document.createElementNS(ns,'text');
-    t.setAttribute('font-size',line.el.getAttribute('font-size'));
-    t.setAttribute('visibility','hidden');
-    t.setAttribute('xml:space','preserve');
-    t.textContent=value;
-    svg.appendChild(t);
-    var w=t.getComputedTextLength();
-    t.remove();
-    return w;
+  function node(tag){return document.createElementNS(ns,tag);}
+  function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
+  function initLine(l){
+    var group=node('g');
+    group.setAttribute('fill',l.el.getAttribute('fill'));
+    group.setAttribute('fill-opacity',l.el.getAttribute('fill-opacity'));
+    group.setAttribute('font-size',l.el.getAttribute('font-size'));
+    group.setAttribute('aria-hidden','true');
+    l.el.parentNode.insertBefore(group,l.el);
+    l.group=group;
+    var measure=node('text');
+    measure.setAttribute('font-size',l.el.getAttribute('font-size'));
+    measure.setAttribute('visibility','hidden');
+    group.appendChild(measure);
+    l.chars=Array.from(l.original+l.ending+'  ·  ');
+    l.widths=[];l.starts=[0];l.pool=[];l.used={};
+    var cache={};
+    l.chars.forEach(function(c,i){
+      if(cache[c]===undefined){
+        measure.textContent=c===' '?'\u00a0':c;
+        cache[c]=Math.max(.5,measure.getComputedTextLength());
+      }
+      l.widths[i]=cache[c];
+      l.starts.push(l.starts[i]+cache[c]);
+    });
+    measure.remove();
+    l.period=l.starts[l.chars.length];
+    l.count=Array.from(l.original).length;
+    l.length=l.path.getTotalLength();
+    l.initial=(l.length-l.starts[l.count])/2;
+    l.samples=[];
+    l.steps=Math.max(1,Math.ceil(l.length*2));
+    for(var i=0;i<=l.steps;i++){
+      var d=i*l.length/l.steps,p=l.path.getPointAtLength(d);
+      var a=l.path.getPointAtLength(Math.max(0,d-.4));
+      var b=l.path.getPointAtLength(Math.min(l.length,d+.4));
+      l.samples.push({x:p.x,y:p.y,r:Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI});
+    }
+    if(!(l.period>0&&l.length>0)){group.remove();l.group=null;return;}
+    l.el.style.visibility='hidden';
   }
-  function makeGlyphs(l,value){
-    var t=document.createElementNS(ns,'text');
-    t.setAttribute('font-size',l.el.getAttribute('font-size'));
-    t.setAttribute('visibility','hidden');
-    t.textContent=value;
-    svg.appendChild(t);
-    var chars=Array.from(value);
-    l.offsets=chars.map(function(c,j){
-      return (t.getStartPositionOfChar(j).x+t.getEndPositionOfChar(j).x)/2;
-    });
-    t.remove();
-    l.tp.textContent='';
-    l.glyphs=chars.map(function(c){
-      var span=document.createElementNS(ns,'tspan');
-      span.textContent=c;
-      l.tp.appendChild(span);
-      return span;
-    });
-    l.alphas=[];
+  function take(l,k,c){
+    var item=l.used[k];
+    if(!item){
+      item=l.pool.pop();
+      if(!item){
+        var e=node('text');
+        e.setAttribute('text-anchor','middle');
+        e.setAttribute('font-size',l.el.getAttribute('font-size'));
+        l.group.appendChild(e);
+        item={e:e,c:null,a:null};
+      }
+      l.used[k]=item;
+      item.e.removeAttribute('display');
+    }
+    if(item.c!==c){item.e.textContent=c;item.c=c;}
+    return item;
   }
-  function paintLine(l){
-    var offset=l.phase-l.period;
-    l.tp.setAttribute('startOffset',offset.toFixed(2));
-    l.glyphs.forEach(function(span,j){
-      var x=offset+l.offsets[j];
-      // A fresh letter resolves independently as it enters the fixed track.
-      var a=Math.round(Math.max(0,Math.min(1,(x-1.5)/4.5))*12)/12;
-      if(l.alphas[j]!==a){span.setAttribute('opacity',a);l.alphas[j]=a;}
+  function draw(l,time){
+    if(!l.group)return;
+    var offset=l.initial+Math.max(0,time-intro)*speed/1000;
+    var first=Math.floor((-offset-l.period)/l.period);
+    var lastCycle=Math.ceil((l.length-offset)/l.period);
+    var visible={};
+    for(var cycle=first;cycle<=lastCycle;cycle++){
+      for(var i=0;i<l.chars.length;i++){
+        var c=l.chars[i];if(c===' ')continue;
+        var k=cycle*l.chars.length+i;
+        var initial=l.initial+cycle*l.period+l.starts[i]+l.widths[i]/2;
+        var d=offset+cycle*l.period+l.starts[i]+l.widths[i]/2;
+        if(d<0||d>l.length)continue;
+        var originally=cycle===0&&i<l.count;
+        // The introductory phrase types in; all other glyphs enter from the left only.
+        var reveal=originally?smooth((time-i*65)/200):
+          (initial<=0&&time>=intro?smooth((d-1)/7):0);
+        var edge=smooth(d/Math.min(9,l.length*.16))*smooth((l.length-d)/Math.min(10,l.length*.16));
+        var alpha=Math.round(reveal*edge*1000)/1000;
+        if(alpha<=0)continue;
+        visible[k]=true;
+        var item=take(l,k,c);
+        var pos=d/l.length*l.steps,j=Math.min(l.steps-1,Math.floor(pos)),u=pos-j;
+        var a=l.samples[j],b=l.samples[j+1];
+        var x=a.x+(b.x-a.x)*u,y=a.y+(b.y-a.y)*u,r=a.r+(b.r-a.r)*u;
+        item.e.setAttribute('transform','translate('+x.toFixed(2)+' '+y.toFixed(2)+') rotate('+r.toFixed(2)+')');
+        if(item.a!==alpha){item.e.setAttribute('opacity',alpha);item.a=alpha;}
+      }
+    }
+    Object.keys(l.used).forEach(function(k){
+      if(!visible[k]){
+        var item=l.used[k];item.e.setAttribute('display','none');l.pool.push(item);delete l.used[k];
+      }
     });
-  }
-  function beginMarquee(){
-    lines.forEach(function(l,i){
-      var unit=(copy[i]+'  ·  ').replace(/ /g,'\u00a0');
-      var period=measure(l,unit);
-      var length=l.path.getTotalLength();
-      var originalWidth=measure(l,l.original);
-      if(!(period>0&&length>0))return;
-      l.period=period;
-      var initial=(length-originalWidth)/2;
-      l.phase=((initial%period)+period)%period;
-      l.el.setAttribute('text-anchor','start');
-      makeGlyphs(l,unit.repeat(Math.ceil(length/period)+3));
-      paintLine(l);
-    });
-    marquee=true;
   }
   function reset(){
     if(raf)cancelAnimationFrame(raf);
-    raf=0;last=0;elapsed=0;started=false;marquee=false;
+    raf=0;last=0;elapsed=0;started=false;
     svg.classList.remove('p2-tide-ready','p2-tide-running');
     lines.forEach(function(l){
-      l.el.setAttribute('text-anchor','middle');
-      l.tp.setAttribute('startOffset','50%');
-      l.tp.innerHTML=l.markup;
-      l.period=0;l.glyphs=[];l.offsets=[];l.alphas=[];
+      if(l.group)l.group.remove();
+      l.group=null;l.el.style.removeProperty('visibility');
     });
     rings.forEach(function(r){r.angle=0;r.el.removeAttribute('transform');});
   }
@@ -794,22 +829,13 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
     if(!active()){last=0;return;}
     if(!last)last=now;
     var dt=now-last;
-    if(dt>=32){
-      elapsed+=Math.min(dt,100);
-      last=now;
-      if(!marquee&&elapsed>=intro)beginMarquee();
-      else if(marquee){
-        var seconds=Math.min(dt,100)/1000;
-        lines.forEach(function(l){
-          if(!l.period)return;
-          l.phase=(l.phase+speed*seconds)%l.period;
-          paintLine(l);
-        });
-        rings.forEach(function(r){
-          r.angle=(r.angle+r.speed*seconds)%360;
-          r.el.setAttribute('transform','rotate('+r.angle.toFixed(2)+' 40 310)');
-        });
-      }
+    if(dt>=24){
+      elapsed+=Math.min(dt,80);last=now;
+      lines.forEach(function(l){draw(l,elapsed);});
+      if(elapsed>=intro)rings.forEach(function(r){
+        r.angle=(r.angle+r.speed*Math.min(dt,80)/1000)%360;
+        r.el.setAttribute('transform','rotate('+r.angle.toFixed(2)+' 40 310)');
+      });
     }
     raf=requestAnimationFrame(tick);
   }
@@ -819,7 +845,12 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
       if(raf)cancelAnimationFrame(raf);raf=0;last=0;
       svg.classList.remove('p2-tide-running');return;
     }
-    if(!started){svg.classList.add('p2-tide-ready');started=true;}
+    if(!started){
+      lines.forEach(initLine);
+      svg.classList.add('p2-tide-ready');
+      started=true;
+      lines.forEach(function(l){draw(l,0);});
+    }
     svg.classList.add('p2-tide-running');
     if(!raf){last=0;raf=requestAnimationFrame(tick);}
   }
