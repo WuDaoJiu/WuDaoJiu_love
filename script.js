@@ -31,53 +31,64 @@ function setAudioPausedState() {
   pauseButton.setAttribute('aria-label', '继续播放音乐');
 }
 
+let audioUnlocked = false;
+let lastAudioError = '';
+let lastAudioTry = 0;
+const tracks = {
+  '3363498728': 'https://music.163.com/song/media/outer/url?id=3363498728.mp3',
+  '3435222249': 'https://music.163.com/song/media/outer/url?id=3435222249.mp3'
+};
+let activeSong = '3363498728';
+function audioFailure(reason) {
+  lastAudioError = reason || '未知错误';
+  siteBody.classList.add('audio-blocked');
+  setAudioPausedState();
+  pauseButton.title = '音乐播放失败：' + lastAudioError;
+  pauseButton.setAttribute('aria-label', '重试播放音乐：' + lastAudioError);
+  console.warn('[site-audio]', lastAudioError);
+}
 function startAudio() {
-  if (!audio.src || userPausedAudio || pendingAudioPlay) return;
+  if (!audioUnlocked || userPausedAudio || pendingAudioPlay || !audio.paused) return;
+  if (!audio.getAttribute('src')) audio.src = tracks[activeSong];
+  audio.muted = false;
+  audio.volume = 1;
   const attempt = ++playAttempt;
-  const promise = audio.play();
+  lastAudioTry = Date.now();
+  let promise;
+  try { promise = audio.play(); } catch (error) { audioFailure(error.name || error.message); return; }
   pendingAudioPlay = promise;
   if (!promise || typeof promise.then !== 'function') {
     pendingAudioPlay = null;
     return;
   }
   promise.then(() => {
-    // An old request must never pause a newer track or resume request.
     if (attempt !== playAttempt) return;
     if (userPausedAudio) audio.pause();
-    else setAudioPlayingState();
-  }).catch(() => {
-    if (attempt === playAttempt && !userPausedAudio && hasUserInteracted) {
-      siteBody.classList.add('audio-blocked');
-      setAudioPausedState();
-    }
+    else { lastAudioError = ''; pauseButton.removeAttribute('title'); setAudioPlayingState(); }
+  }).catch(error => {
+    if (attempt === playAttempt && !userPausedAudio) audioFailure(error.name || error.message);
   }).finally(() => {
     if (pendingAudioPlay === promise) pendingAudioPlay = null;
   });
 }
-
 function tryResumeAudio() {
-  if (!hasUserInteracted || userPausedAudio || !audio.src || !audio.paused) return;
+  if (!audioUnlocked || !hasUserInteracted || userPausedAudio || !audio.paused || lastAudioError || Date.now()-lastAudioTry<1000) return;
   startAudio();
 }
-const tracks = {
-  '3363498728': 'https://music.163.com/song/media/outer/url?id=3363498728.mp3',
-  '3435222249': 'https://music.163.com/song/media/outer/url?id=3435222249.mp3'
-};
-let activeSong = '3363498728';
-
 function playSong(id) {
+  if (!tracks[id]) return;
+  audioUnlocked = true;
   activeSong = id;
   userPausedAudio = false;
+  lastAudioError = '';
   ++playAttempt;
   pendingAudioPlay = null;
   audio.pause();
   audio.src = tracks[id];
-  audio.load();
   songButtons.forEach(button => button.classList.toggle('active', button.dataset.song === id));
-  setAudioPlayingState();
+  setAudioPausedState();
   startAudio();
 }
-
 function pauseAudio() {
   userPausedAudio = true;
   ++playAttempt;
@@ -85,11 +96,11 @@ function pauseAudio() {
   audio.pause();
   setAudioPausedState();
 }
-
 function resumeAudio() {
+  audioUnlocked = true;
   userPausedAudio = false;
-  if (!audio.src) audio.src = tracks[activeSong];
-  setAudioPlayingState();
+  lastAudioError = '';
+  if (audio.error) { playSong(activeSong); return; }
   startAudio();
 }
 
@@ -133,7 +144,7 @@ document.querySelectorAll('.page-link').forEach(link => {
     homeNavGuardUntil = Date.now() + 650;
     homeNavX = x; homeNavY = y;
     showPage('page2');
-    if (!audio.src) playSong(activeSong);
+    if (!audioUnlocked) playSong(activeSong);
   };
   link.addEventListener('pointerdown', event => {
     window.clearTimeout(fallback);
@@ -531,11 +542,11 @@ audio.addEventListener('playing', () => {
   }
   setAudioPlayingState();
 });
-audio.addEventListener('pause', () => {
-  if (userPausedAudio) setAudioPausedState();
-});
+audio.addEventListener('pause', () => { setAudioPausedState(); });
 audio.addEventListener('error', () => {
-  if (hasUserInteracted) siteBody.classList.add('audio-blocked');
+  if (!audioUnlocked || !audio.error) return;
+  const reasons = {1:'播放中止',2:'音源网络错误',3:'音频解码失败',4:'音源不可用或格式不支持'};
+  audioFailure(reasons[audio.error.code] || '音源错误');
 });
 audio.addEventListener('ended', () => {
   if (!userPausedAudio) playSong(activeSong === '3363498728' ? '3435222249' : '3363498728');
@@ -617,9 +628,15 @@ window.addEventListener('pageshow', (event) => {
     } catch (err) {}
   });
 })();
-playSong(activeSong);
+setAudioPausedState();
+window.addEventListener('site:intro-done', function () {
+  if (!audioUnlocked) {
+    hasUserInteracted = true;
+    playSong(activeSong);
+  }
+}, {once:true});
 
-/* ===== MOTION ENHANCEMENTS ===== */
+ /* ===== MOTION ENHANCEMENTS ===== */
 
 // P1 首屏入场：监听 welcomePage 获得 is-visible 时触发
 (function () {
