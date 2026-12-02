@@ -72,6 +72,9 @@
 </script>
   <link rel="prefetch" as="image" href="page4-poster-sm.webp?v=20261023">
 <style id="p2-diagonal-layout">
+#page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-body-exist {position:relative;}
+#page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-body-exist::before {content:"";position:absolute;left:18px;right:18px;top:-9px;border-top:1.5px dashed rgba(35,42,54,.26);pointer-events:none;}
+
 #page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-collage {isolation:isolate;overflow:hidden;}
 #page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-shot-a {left:12px;right:auto;top:12px;width:64%;height:auto;object-fit:contain;z-index:2;}
 #page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-shot-b {left:auto;right:12px;top:210px;width:65%;height:auto;transform:none;object-fit:contain;z-index:3;}
