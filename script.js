@@ -1709,7 +1709,7 @@ function lilyFlashback() {
   const tryBtn = document.getElementById('askTry');
   const text = overlay.getAttribute('data-title') || '娓娓道來';
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let index = 0;
+  let index = 1;
   let closed = false;
   let asked = false;
   let flipped = false;
@@ -1728,7 +1728,7 @@ function lilyFlashback() {
       return;
     }
     index += 1;
-    window.setTimeout(type, index === 1 ? 520 : 240);
+    window.setTimeout(type, 240);
   }
   /* [opt2026-10-23] 等站内字体就绪再起笔：原来固定 420ms 开打，
      流量一般时第一轮几个字会先用系统字体排出来，字库到了再整行重排，
@@ -1751,16 +1751,15 @@ function lilyFlashback() {
     try {
       fontGap = Promise.race([
         Promise.all([
-          document.fonts.load('400 34px "SiteLove"', text),
-          document.fonts.load('400 34px "SiteLoveExtra"', text)   /* 克莱尔：黑体兜底已去掉（10/24） */
+          document.fonts.load('400 34px "SiteLove"', text)
         ]).catch(function () {}),
-        new Promise(function (res) { window.setTimeout(res, 900); })
+        new Promise(function (res) { window.setTimeout(res, 600); })
       ]);
     } catch (err) {
       fontGap = Promise.resolve();
     }
     Promise.all([minGap, fontGap]).then(kick);
-    window.setTimeout(kick, 1500);
+    window.setTimeout(kick, 700);
   })();
 
   function frame(fn) {
