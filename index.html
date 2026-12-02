@@ -704,7 +704,10 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
   var reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   var ns='http://www.w3.org/2000/svg';
   var lines=Array.prototype.slice.call(svg.querySelectorAll('textPath')).slice(0,5).map(function(tp,i){
-    return {tp:tp,el:tp.parentNode,path:svg.querySelector('#p2-ocean-'+i),markup:tp.innerHTML,original:tp.textContent,period:0,phase:0};
+    return {tp:tp,el:tp.parentNode,path:svg.querySelector('#p2-ocean-'+i),markup:tp.innerHTML,original:tp.textContent,period:0,phase:0,glyphs:[],offsets:[],alphas:[]};
+  });
+  var rings=Array.prototype.slice.call(svg.querySelectorAll('textPath')).slice(5,7).map(function(tp,i){
+    return {el:tp.parentNode,angle:0,speed:i===0?4.2:6.0};
   });
   var copy=[
     'This is the palest blue, where the ocean keeps its light',
@@ -728,6 +731,36 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
     t.remove();
     return w;
   }
+  function makeGlyphs(l,value){
+    var t=document.createElementNS(ns,'text');
+    t.setAttribute('font-size',l.el.getAttribute('font-size'));
+    t.setAttribute('visibility','hidden');
+    t.textContent=value;
+    svg.appendChild(t);
+    var chars=Array.from(value);
+    l.offsets=chars.map(function(c,j){
+      return (t.getStartPositionOfChar(j).x+t.getEndPositionOfChar(j).x)/2;
+    });
+    t.remove();
+    l.tp.textContent='';
+    l.glyphs=chars.map(function(c){
+      var span=document.createElementNS(ns,'tspan');
+      span.textContent=c;
+      l.tp.appendChild(span);
+      return span;
+    });
+    l.alphas=[];
+  }
+  function paintLine(l){
+    var offset=l.phase-l.period;
+    l.tp.setAttribute('startOffset',offset.toFixed(2));
+    l.glyphs.forEach(function(span,j){
+      var x=offset+l.offsets[j];
+      // A fresh letter resolves independently as it enters the fixed track.
+      var a=Math.round(Math.max(0,Math.min(1,(x-1.5)/4.5))*12)/12;
+      if(l.alphas[j]!==a){span.setAttribute('opacity',a);l.alphas[j]=a;}
+    });
+  }
   function beginMarquee(){
     lines.forEach(function(l,i){
       var unit=(copy[i]+'  ·  ').replace(/ /g,'\u00a0');
@@ -739,8 +772,8 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
       var initial=(length-originalWidth)/2;
       l.phase=((initial%period)+period)%period;
       l.el.setAttribute('text-anchor','start');
-      l.tp.textContent=unit.repeat(Math.ceil(length/period)+3);
-      l.tp.setAttribute('startOffset',String(l.phase-period));
+      makeGlyphs(l,unit.repeat(Math.ceil(length/period)+3));
+      paintLine(l);
     });
     marquee=true;
   }
@@ -752,8 +785,9 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
       l.el.setAttribute('text-anchor','middle');
       l.tp.setAttribute('startOffset','50%');
       l.tp.innerHTML=l.markup;
-      l.period=0;
+      l.period=0;l.glyphs=[];l.offsets=[];l.alphas=[];
     });
+    rings.forEach(function(r){r.angle=0;r.el.removeAttribute('transform');});
   }
   function tick(now){
     raf=0;
@@ -764,11 +798,18 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
       elapsed+=Math.min(dt,100);
       last=now;
       if(!marquee&&elapsed>=intro)beginMarquee();
-      else if(marquee)lines.forEach(function(l){
-        if(!l.period)return;
-        l.phase=(l.phase+speed*Math.min(dt,100)/1000)%l.period;
-        l.tp.setAttribute('startOffset',(l.phase-l.period).toFixed(2));
-      });
+      else if(marquee){
+        var seconds=Math.min(dt,100)/1000;
+        lines.forEach(function(l){
+          if(!l.period)return;
+          l.phase=(l.phase+speed*seconds)%l.period;
+          paintLine(l);
+        });
+        rings.forEach(function(r){
+          r.angle=(r.angle+r.speed*seconds)%360;
+          r.el.setAttribute('transform','rotate('+r.angle.toFixed(2)+' 40 310)');
+        });
+      }
     }
     raf=requestAnimationFrame(tick);
   }
