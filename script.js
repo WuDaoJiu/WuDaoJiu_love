@@ -48,6 +48,7 @@ function startAudio() {
   }).catch(() => {
     if (attempt === playAttempt && !userPausedAudio && hasUserInteracted) {
       siteBody.classList.add('audio-blocked');
+      setAudioPausedState();
     }
   }).finally(() => {
     if (pendingAudioPlay === promise) pendingAudioPlay = null;
@@ -106,11 +107,11 @@ musicToggle.addEventListener('click', () => {
 
 pauseButton.addEventListener('click', () => {
   hasUserInteracted = true;
-  if (userPausedAudio) resumeAudio();
+  if (userPausedAudio || audio.paused) resumeAudio();
   else pauseAudio();
 });
 
-['pointerdown', 'touchstart', 'keydown'].forEach(type => {
+['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach(type => {
   window.addEventListener(type, event => {
     hasUserInteracted = true;
     if (event.target.closest?.('.music-bar')) return;
