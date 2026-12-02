@@ -121,33 +121,47 @@ pauseButton.addEventListener('click', () => {
 
 // Layout follows the viewport through CSS units.
 
-/* [iosfix2026-10-23 tap] iOS 上第一次点按偶尔只走完 pointer 阶段、click 不派发，
-   表现就是「点两下才跳」。这里在 pointerup 阶段做点按判定：位移小、时间短就算点中，
-   直接跳；click 保留给键盘与桌面，用时间戳去重，避免一次点按触发两次跳转。 */
+/* Homepage navigation: defer pointer fallback until native click has had a chance
+   to fire; ignore a residual click on the newly displayed navigation. */
+let homeNavGuardUntil = 0;
+let homeNavX = -1000, homeNavY = -1000;
 document.querySelectorAll('.page-link').forEach(link => {
-  let startX = 0, startY = 0, startT = 0, lastNav = 0;
-  const goPage2 = () => {
-    const now = Date.now();
-    if (now - lastNav < 500) return;
-    lastNav = now;
+  let startX = 0, startY = 0, startT = 0, fallback = 0;
+  const goPage2 = (x, y) => {
+    window.clearTimeout(fallback); fallback = 0;
+    if (!document.getElementById('welcomePage').classList.contains('is-visible')) return;
+    homeNavGuardUntil = Date.now() + 650;
+    homeNavX = x; homeNavY = y;
     showPage('page2');
     if (!audio.src) playSong(activeSong);
   };
   link.addEventListener('pointerdown', event => {
+    window.clearTimeout(fallback);
     startX = event.clientX; startY = event.clientY; startT = Date.now();
   }, { passive: true });
+  link.addEventListener('pointercancel', () => {
+    startT = 0; window.clearTimeout(fallback);
+  });
   link.addEventListener('pointerup', event => {
     if (!startT) return;
     const moved = Math.abs(event.clientX - startX) + Math.abs(event.clientY - startY);
     const held = Date.now() - startT;
     startT = 0;
-    if (moved < 16 && held < 900) { event.preventDefault(); goPage2(); }
-  }, { passive: false });
-  link.addEventListener('click', event => { event.preventDefault(); goPage2(); });
+    if (moved < 16 && held < 900 && event.pointerType !== 'mouse') {
+      const x = event.clientX, y = event.clientY;
+      fallback = window.setTimeout(() => goPage2(x,y), 350);
+    }
+  }, { passive: true });
+  link.addEventListener('click', event => {
+    event.preventDefault(); event.stopPropagation();
+    goPage2(event.clientX,event.clientY);
+  });
 });
-
+// A new deliberate press is allowed immediately; only stale synthetic clicks are blocked.
+document.addEventListener('pointerdown', () => { homeNavGuardUntil = 0; }, true);
 document.querySelectorAll('.bottom-nav a').forEach(link => link.addEventListener('click', event => {
   event.preventDefault();
+  if (Date.now() < homeNavGuardUntil && Math.abs(event.clientX-homeNavX)+Math.abs(event.clientY-homeNavY)<35) return;
   showPage(link.dataset.page);
 }));
 
@@ -1466,6 +1480,11 @@ function lilyFlashback() {
   window.__lilyFlashback = true;
   /* 页面一先换好梦核再整页亮相：看到的第一眼就是最终效果，不做渐显 */
   window.setTimeout(function () {
+    if (!p3.classList.contains('is-visible')) {
+      window.__lilyFlashback = false;
+      lilyFlashBusy = false;
+      return;
+    }
     welcome.classList.remove('is-entering', 'is-dissolving', 'is-scattering');
     /* 先上好梦核再亮相，避免出现一帧裸页 */
     welcome.classList.add('is-dreamcore');
@@ -1473,6 +1492,12 @@ function lilyFlashback() {
     /* 完整停住一秒 */
     lilyFlashTimer = window.setTimeout(function () {
       /* 第一页整体雾化散开，页面三在下面同时从雾里显影 */
+      if (!welcome.classList.contains('is-visible')) {
+        welcome.classList.remove('is-dreamcore','is-scattering');
+        window.__lilyFlashback = false;
+        lilyFlashBusy = false;
+        return;
+      }
       welcome.classList.add('is-scattering');
       showPage('page3', { resetScroll: false });
       p3.classList.add('is-returning');
