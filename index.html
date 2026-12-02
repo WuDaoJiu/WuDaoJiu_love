@@ -77,7 +77,7 @@
 #page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-collage {isolation:isolate;overflow:hidden;flex:0 0 348px;height:348px;background:#fff;}
 #page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-shot-a {left:12px;right:auto;top:12px;width:64%;height:auto;object-fit:contain;z-index:2;}
 #page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-shot-b {left:auto;right:12px;top:auto;bottom:12px;width:61%;height:auto;max-height:none;transform:none;object-fit:contain;z-index:3;}
-#page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-jelly {left:50%;right:auto;top:53%;width:96%;height:auto;max-width:100%;max-height:100%;transform:translate(-50%,-50%);object-fit:contain;opacity:.78;filter:brightness(1.045) saturate(1.23);-webkit-mask-image:none;mask-image:none;z-index:0;}
+#page2 .p2-card.is-exist:not(.p2-flat-ticket) .p2-jelly {left:48%;right:auto;top:50%;width:190%;height:auto;max-width:none;max-height:none;transform:translate(-50%,-50%);object-fit:contain;opacity:.9;filter:none;-webkit-mask-image:none;mask-image:none;z-index:0;pointer-events:none;}
 #page2 .p2-card.is-exist .p2-ocean-copy {position:absolute;inset:0;width:100%;height:100%;overflow:hidden;z-index:4;pointer-events:none;}
 #page2 .p2-card.is-exist .p2-ocean-copy text {font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:.1px;stroke:#fff;stroke-width:1.4px;stroke-linejoin:round;paint-order:stroke fill;}
 .p2-flat-ticket .p2-ocean-copy {display:none!important;}
@@ -235,22 +235,24 @@ body .lightbox > .lightbox-close {grid-row:1;grid-column:1;position:relative;top
               <div class="p2-collage">
                 <img class="p2-shot p2-shot-a p2-zoom" src="t2-a-sm.webp?v=ident3" data-zoom-src="t2-a.jpg" alt="灯塔票卡" data-zoom-caption="01" loading="lazy" decoding="async">
                 <img class="p2-shot p2-shot-b p2-zoom" src="t2-b-sm.webp?v=ident3" data-zoom-src="t2-b.jpg" alt="光年外票卡" data-zoom-caption="02" loading="lazy" decoding="async">
-                <img class="p2-jelly" src="jelly-final.webp?v=1" alt="" aria-hidden="true" loading="lazy" decoding="async">
+                <img class="p2-jelly" src="jelly-collage.webp?v=1" alt="" aria-hidden="true" loading="lazy" decoding="async">
                 <svg class="p2-ocean-copy" viewBox="0 0 232 348" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-                  <defs><path id="p2-ocean-0" d="M126 24 C151 18 172 18 193 24 S215 29 224 26"/>
-                    <path id="p2-ocean-1" d="M126 76 C149 80 169 80 191 73 S211 68 224 72"/>
-                    <path id="p2-ocean-2" d="M119 174 C145 164 164 168 185 174 S213 179 224 175"/>
-                    <path id="p2-ocean-3" d="M9 249 C30 242 48 242 70 249 S90 255 112 250"/>
-                    <path id="p2-ocean-4" d="M12 282 C34 286 54 283 73 277 Q93 271 113 277"/>
-                    <path id="p2-ocean-5" d="M10 316 C28 309 46 307 64 312 S88 319 107 316"/>
-                    <path id="p2-ocean-6" d="M100 339 C126 334 148 334 172 339 S209 342 224 337"/></defs>
-                  <text fill="#355fa8" font-size="7.5" text-anchor="middle"><textPath href="#p2-ocean-0" xlink:href="#p2-ocean-0" startOffset="50%">This is the palest blue,</textPath></text>
-                  <text fill="#7098cf" font-size="7.1" text-anchor="middle"><textPath href="#p2-ocean-1" xlink:href="#p2-ocean-1" startOffset="50%">where the light drifts slowly,</textPath></text>
-                  <text fill="#547db9" font-size="6.9" text-anchor="middle"><textPath href="#p2-ocean-2" xlink:href="#p2-ocean-2" startOffset="50%">and the sea remembers your name.</textPath></text>
-                  <text fill="#436bb1" font-size="7.2" text-anchor="middle"><textPath href="#p2-ocean-3" xlink:href="#p2-ocean-3" startOffset="50%">Talking, talking, always to you —</textPath></text>
-                  <text fill="#7396c9" font-size="7.1" text-anchor="middle"><textPath href="#p2-ocean-4" xlink:href="#p2-ocean-4" startOffset="50%">even silence moves like water,</textPath></text>
-                  <text fill="#5d86c2" font-size="7" text-anchor="middle"><textPath href="#p2-ocean-5" xlink:href="#p2-ocean-5" startOffset="50%">every tide returns to you,</textPath></text>
-                  <text fill="#547cb8" font-size="7.2" text-anchor="middle"><textPath href="#p2-ocean-6" xlink:href="#p2-ocean-6" startOffset="50%">and i keep sinking into its blue.</textPath></text>
+                  <defs>
+                    <path id="p2-ocean-0" d="M96 20 C122 15 144 17 167 25 S207 33 224 29"/>
+                    <path id="p2-ocean-1" d="M96 39 C122 34 144 36 167 44 S207 52 224 48"/>
+                    <path id="p2-ocean-2" d="M96 58 C122 53 144 55 167 63 S207 71 224 67"/>
+                    <path id="p2-ocean-3" d="M8 250 C32 243 49 245 69 252 S105 260 126 254"/>
+                    <path id="p2-ocean-4" d="M8 269 C32 262 49 264 69 271 S105 279 126 273"/>
+                    <path id="p2-ocean-5" d="M8 292 C32 285 49 287 69 294 S105 302 126 296"/>
+                    <path id="p2-ocean-6" d="M8 315 C32 308 49 310 69 317 S105 325 126 319"/>
+                  </defs>
+                  <text fill="#365fa4" font-size="7.6" text-anchor="end"><textPath href="#p2-ocean-0" xlink:href="#p2-ocean-0" startOffset="99%">This is the palest blue,</textPath></text>
+                  <text fill="#7295c9" font-size="7.2" text-anchor="end"><textPath href="#p2-ocean-1" xlink:href="#p2-ocean-1" startOffset="97%">where the light drifts slowly,</textPath></text>
+                  <text fill="#527cb7" font-size="7" text-anchor="end"><textPath href="#p2-ocean-2" xlink:href="#p2-ocean-2" startOffset="99%">and the sea remembers your name.</textPath></text>
+                  <text fill="#426bad" font-size="7.3" text-anchor="start"><textPath href="#p2-ocean-3" xlink:href="#p2-ocean-3" startOffset="3%">Talking, talking, always to you —</textPath></text>
+                  <text fill="#7497c8" font-size="7" text-anchor="start"><textPath href="#p2-ocean-4" xlink:href="#p2-ocean-4" startOffset="13%">even silence moves like water,</textPath></text>
+                  <text fill="#547ebc" font-size="7.4" text-anchor="start"><textPath href="#p2-ocean-5" xlink:href="#p2-ocean-5" startOffset="5%">every tide returns to you,</textPath></text>
+                  <text fill="#6489c2" font-size="7" text-anchor="start"><textPath href="#p2-ocean-6" xlink:href="#p2-ocean-6" startOffset="9%">and I keep sinking into its blue.</textPath></text>
                 </svg>
               </div>
               <div class="p2-card-divider" aria-hidden="true"></div>
